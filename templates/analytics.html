@@ -1,0 +1,62 @@
+
+{% extends "base.html" %}
+{% block title %}Energy Analytics{% endblock %}
+{% block heading %}Energy Analytics{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Simulated Energy Usage</h1>
+<p>View device-wise power consumption, room-wise energy distribution, and before-and-after comparisons for each automation run. All values are simulated and measured in watts.</p></div></div>
+<div class="grid g4 mb" id="stats"></div>
+<div class="grid g2">
+  <div class="card"><h3><span data-icon="zap"></span> Device-wise usage (W)</h3><div class="chart-box"><canvas id="c-dev"></canvas></div></div>
+  <div class="card"><h3><span data-icon="home"></span> Room-wise share</h3><div class="chart-box"><canvas id="c-room"></canvas></div></div>
+  <div class="card"><h3><span data-icon="refresh"></span> Before vs After (last run)</h3><div class="chart-box"><canvas id="c-ba"></canvas></div></div>
+  <div class="card"><h3><span data-icon="branch"></span> History of automation runs</h3><div class="chart-box"><canvas id="c-hist"></canvas></div></div>
+</div>
+<h2 class="section-title"><span data-icon="check"></span> Energy-saving Recommendations</h2>
+<div id="recs"></div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% raw %}
+<script>
+const charts = {};
+function mk(id, cfg) {
+  if (typeof Chart === 'undefined') { $('#' + id).parentElement.innerHTML = '<div class="empty">Chart.js could not be loaded. Please check your internet connection.</div>'; return; }
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart($('#' + id), cfg);
+}
+async function load() {
+  const e = await api('/api/energy');
+  if (typeof Chart !== 'undefined') {
+    Chart.defaults.color = '#8fa0c4';
+    Chart.defaults.borderColor = 'rgba(130,170,255,.12)';
+    Chart.defaults.font.family = 'Inter, sans-serif';
+  }
+  const ba = e.before_after;
+  $('#stats').innerHTML = [
+    statCard('Current Power', e.total_w + ' W', 'Right now (simulated)', 'zap', '#22d3ee'),
+    statCard('Before last run', ba ? ba.before_w + ' W' : '--', 'Power before decisions', 'refresh', '#3b82f6'),
+    statCard('After last run', ba ? ba.after_w + ' W' : '--', 'Power after decisions', 'check', '#34d399'),
+    statCard('Saved by agents', ba ? ba.saved_w + ' W' : '--', ba ? (ba.saved_w < 0 ? 'Increased for comfort/safety' : 'Lower is better') : 'Run automation first', 'shield', '#8b5cf6')
+  ].join('');
+
+  const devs = e.devices.slice().sort((a, b) => b.power_w - a.power_w);
+  mk('c-dev', { type: 'bar', data: { labels: devs.map(d => d.name), datasets: [{ label: 'Watts', data: devs.map(d => d.power_w), backgroundColor: 'rgba(34,211,238,.6)', borderColor: '#22d3ee', borderWidth: 1, borderRadius: 6 }] },
+    options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+  mk('c-room', { type: 'doughnut', data: { labels: Object.keys(e.by_room), datasets: [{ data: Object.values(e.by_room), backgroundColor: ['#22d3ee', '#3b82f6', '#8b5cf6', '#34d399'], borderColor: '#0b1020', borderWidth: 3 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } } });
+  mk('c-ba', { type: 'bar', data: { labels: ['Before', 'After'], datasets: [{ label: 'Watts', data: ba ? [ba.before_w, ba.after_w] : [0, 0], backgroundColor: ['rgba(139,92,246,.65)', 'rgba(52,211,153,.65)'], borderRadius: 8 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+  mk('c-hist', { type: 'line', data: { labels: e.history.map(h => 'Run ' + h.run), datasets: [
+      { label: 'Before', data: e.history.map(h => h.before_w), borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,.15)', tension: .3, fill: true },
+      { label: 'After', data: e.history.map(h => h.after_w), borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,.12)', tension: .3, fill: true }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } } });
+
+  $('#recs').innerHTML = e.recommendations.length ? `<div class="list">${e.recommendations.map(r => `<div class="item green">${badge(r.rule_id, 'green')} ${esc(r.message)}<div class="muted small">${esc(r.explanation)}</div></div>`).join('')}</div>` :
+    '<div class="card empty">No recommendations available yet. Try Scenario S08 (multiple unnecessary devices) or S14 (energy-saving mode).</div>';
+  $$('[data-icon]').forEach(el => { if (!el.innerHTML) el.innerHTML = icon(el.dataset.icon, 18); });
+}
+window.pageRefresh = load;
+load();
+</script>
+{% endraw %}{% endblock %}

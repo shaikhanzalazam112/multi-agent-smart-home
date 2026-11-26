@@ -1,0 +1,95 @@
+
+{% extends "base.html" %}
+{% block title %}Smart Rooms{% endblock %}
+{% block heading %}Smart Rooms &amp; Sensor Simulator{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Interactive Sensor Simulator</h1>
+  <p>Adjust the sensor values and click <b>RUN AUTOMATION</b>. The frontend sends the sensor facts to Flask, the forward-chaining engine processes them, and the agents make decisions.</p></div>
+  <div class="row-gap"><span id="autorun-note"></span>
+    <button class="btn" id="btn-apply"><span data-icon="check" data-size="16"></span> Save Sensors Only</button>
+    <button class="btn primary" id="btn-run"><span data-icon="play" data-size="16"></span> RUN AUTOMATION</button></div>
+</div>
+
+<div class="card mb">
+  <h3><span data-icon="home"></span> Home-wide Facts</h3>
+  <div class="grid g2">
+    <div class="field-row"><span>Home occupied</span><label class="switch"><input type="checkbox" id="occ"><span></span></label></div>
+    <div class="field-row"><span>Main door</span>
+      <select id="door"><option value="closed">Closed</option><option value="open">Open</option></select></div>
+  </div>
+  <div class="muted small">Constraint: If the home is unoccupied, no room can have human presence.</div>
+</div>
+
+<div class="grid auto-lg" id="rooms"></div>
+<div id="run-result" class="mt"></div>
+{% endblock %}
+{% block scripts %}{% raw %}
+<script>
+let S = null;
+const autoRun = debounce(async () => { if (S && S.settings.auto_run_on_change) await runAutomation(collect()); }, 700);
+
+function roomCard(r) {
+  return `<div class="card">
+    <div class="room-head"><h3>${esc(r.name)}</h3>${badge(r.devices.filter(d => d.state === 'ON').length + ' ON', 'cyan')}</div>
+    <div class="field"><label>${icon('thermo', 14)} Temperature <b id="tv-${r.id}">${r.temperature}°C</b></label>
+      <input type="range" min="10" max="45" step="1" value="${r.temperature}" data-room="${r.id}" data-k="temperature" data-out="tv-${r.id}" data-suffix="°C"></div>
+    <div class="field"><label>${icon('bulb', 14)} Ambient brightness <b id="bv-${r.id}">${r.brightness}</b></label>
+      <input type="range" min="0" max="100" step="1" value="${r.brightness}" data-room="${r.id}" data-k="brightness" data-out="bv-${r.id}"></div>
+    <div class="field-row"><span>${icon('user', 14)} Human presence</span><label class="switch"><input type="checkbox" data-room="${r.id}" data-k="presence" ${r.presence ? 'checked' : ''}><span></span></label></div>
+    <div class="field-row"><span>${icon('eye', 14)} Motion detected</span><label class="switch"><input type="checkbox" data-room="${r.id}" data-k="motion" ${r.motion ? 'checked' : ''}><span></span></label></div>
+    <div class="field-row"><span>Window</span><select data-room="${r.id}" data-k="window">
+      <option value="closed" ${r.window === 'closed' ? 'selected' : ''}>Closed</option><option value="open" ${r.window === 'open' ? 'selected' : ''}>Open</option></select></div>
+    <div style="margin-top:8px">${r.devices.map(d => `
+      <div class="dev-mini"><span class="nm">${icon(devIcon(d.type), 15)} ${esc(d.name.replace(r.name + ' ', ''))} ${d.mode === 'MANUAL' ? badge('MANUAL', 'violet') : ''}</span>
+      <label class="switch"><input type="checkbox" data-dev="${d.id}" ${d.state === 'ON' ? 'checked' : ''}><span></span></label></div>`).join('')}</div>
+  </div>`;
+}
+
+async function load() {
+  S = await api('/api/state');
+  updateChrome(S.stats);
+  $('#occ').checked = S.home_occupied;
+  $('#door').value = S.door;
+  $('#autorun-note').innerHTML = S.settings.auto_run_on_change ? badge('Auto-run ON', 'green') : badge('Auto-run OFF', 'gray');
+  $('#rooms').innerHTML = Object.values(S.rooms).map(roomCard).join('');
+}
+
+function collect() {
+  const f = { home_occupied: $('#occ').checked, door: $('#door').value, rooms: {}, devices: {} };
+  $$('[data-room]').forEach(el => {
+    const rid = el.dataset.room;
+    f.rooms[rid] = f.rooms[rid] || {};
+    f.rooms[rid][el.dataset.k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
+  });
+  $$('[data-dev]').forEach(el => { f.devices[el.dataset.dev] = { state: el.checked ? 'ON' : 'OFF' }; });
+  return f;
+}
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.out) $('#' + t.dataset.out).textContent = t.value + (t.dataset.suffix || '');
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'occ' && !t.checked) $$('[data-k="presence"]').forEach(x => { x.checked = false; });
+  if (t.dataset && t.dataset.k === 'presence' && t.checked) $('#occ').checked = true;
+  if (t.id === 'occ' || t.id === 'door' || (t.dataset && (t.dataset.room || t.dataset.dev))) autoRun();
+});
+
+$('#btn-apply').onclick = async () => {
+  try { await api('/api/sensors', 'POST', collect()); toast('Sensor facts have been saved. Click RUN AUTOMATION to process them.', 'success'); await load(); refreshChrome(); } catch (e) { }
+};
+$('#btn-run').onclick = () => runAutomation(collect(), $('#btn-run'));
+
+function showRun(r) {
+  $('#run-result').innerHTML = `<div class="card"><h3><span data-icon="branch"></span> Run #${r.run_id} Result</h3>
+    <div class="row-gap mb">${badge(r.summary.rules_fired + ' rules fired', 'violet')}${badge(r.summary.proposals + ' proposals', 'blue')}${badge(r.summary.suppressed + ' suppressed', 'amber')}${badge(r.summary.actions_applied + ' applied', 'green')}${badge(r.summary.alerts + ' alerts', r.summary.alerts ? 'red' : 'gray')}</div>
+    <div class="list">${r.explanations.slice(0, 8).map(x => `<div class="item small">${esc(x)}</div>`).join('')}</div>
+    <div class="mt"><a class="btn primary" href="/reasoning">Open AI Reasoning Center ${icon('arrow', 16)}</a></div></div>`;
+  $$('[data-icon]', $('#run-result')).forEach(el => { el.innerHTML = icon(el.dataset.icon, 18); });
+}
+window.pageRefresh = async r => { await load(); if (r) showRun(r); };
+load();
+</script>
+{% endraw %}{% endblock %}

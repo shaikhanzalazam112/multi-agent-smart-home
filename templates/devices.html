@@ -1,0 +1,72 @@
+
+{% extends "base.html" %}
+{% block title %}Device Control{% endblock %}
+{% block heading %}Device Control{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Manual &amp; Automatic Control</h1>
+  <p>When you control a device manually, it switches to <b>MANUAL</b> mode, and the agents cannot override it (except for a priority-100 action from the Security Agent). To return the device to automatic control, click AUTO.</p></div>
+  <div class="row-gap">
+    <button class="btn" id="all-auto"><span data-icon="refresh" data-size="16"></span> All AUTO</button>
+    <button class="btn" id="all-manual">All MANUAL</button>
+  </div>
+</div>
+<div id="rooms"></div>
+{% endblock %}
+{% block scripts %}{% raw %}
+<script>
+let S = null;
+function slider(act, label, min, max, val, suf, id) {
+  return `<div class="field"><label>${label} <b id="o-${act}-${id}">${val}${suf}</b></label>
+    <input type="range" min="${min}" max="${max}" step="1" value="${val}" data-act="${act}" data-id="${id}" data-suffix="${suf}"></div>`;
+}
+function devCard(d) {
+  let ctl = '';
+  if (d.type === 'light') ctl = slider('level', 'Brightness', 0, 100, d.level, '%', d.id);
+  if (d.type === 'fan') ctl = slider('speed', 'Fan speed', 1, 3, d.speed, '', d.id);
+  if (d.type === 'ac') ctl = slider('target_temp', 'AC temperature', 16, 30, d.target_temp, '°C', d.id);
+  return `<div class="card device ${d.state === 'ON' ? 'on' : ''} ${d.mode === 'MANUAL' ? 'manual' : ''}">
+    <div class="dev-top"><div class="dev-ic">${icon(devIcon(d.type), 22)}</div>
+      <div class="nm">${esc(d.name)}<small>${d.state === 'ON' ? d.power_w + ' W' : 'Standby 0 W'}</small></div>
+      <label class="switch"><input type="checkbox" data-act="state" data-id="${d.id}" ${d.state === 'ON' ? 'checked' : ''}><span></span></label></div>
+    ${ctl}
+    <div class="field-row"><span class="muted small">Control mode</span>
+      <div class="seg"><button data-act="mode" data-id="${d.id}" data-mode="AUTO" class="${d.mode === 'AUTO' ? 'on' : ''}">AUTO</button>
+      <button data-act="mode" data-id="${d.id}" data-mode="MANUAL" class="${d.mode === 'MANUAL' ? 'on' : ''}">MANUAL</button></div></div>
+  </div>`;
+}
+async function load() {
+  S = await api('/api/state');
+  updateChrome(S.stats);
+  $('#rooms').innerHTML = Object.values(S.rooms).map(r => `
+    <h2 class="section-title"><span data-icon="home"></span> ${esc(r.name)}</h2>
+    <div class="grid auto">${r.devices.map(devCard).join('')}</div>`).join('');
+  $$('[data-icon]', $('#rooms')).forEach(el => { el.innerHTML = icon(el.dataset.icon, 18); });
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.act && t.type === 'range') $(`#o-${t.dataset.act}-${t.dataset.id}`).textContent = t.value + (t.dataset.suffix || '');
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (!t.dataset || !t.dataset.act) return;
+  const id = t.dataset.id, act = t.dataset.act;
+  try {
+    if (act === 'state') await api(`/api/device/${id}/control`, 'POST', { state: t.checked ? 'ON' : 'OFF' });
+    else if (act === 'mode') return;
+    else await api(`/api/device/${id}/control`, 'POST', { [act]: Number(t.value) });
+    toast('Device updated successfully. It is now in MANUAL mode.', 'success');
+    await load(); refreshChrome();
+  } catch (err) { await load(); }
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act="mode"]');
+  if (!b) return;
+  try { await api(`/api/device/${b.dataset.id}/mode`, 'POST', { mode: b.dataset.mode }); toast(`Mode successfully set to ${b.dataset.mode}.`, 'success'); await load(); } catch (err) { }
+});
+$('#all-auto').onclick = async () => { try { await api('/api/device/all/mode', 'POST', { mode: 'AUTO' }); toast('All devices are now in AUTO mode.', 'success'); load(); } catch (e) { } };
+$('#all-manual').onclick = async () => { try { await api('/api/device/all/mode', 'POST', { mode: 'MANUAL' }); toast('All devices are now in MANUAL mode.', 'success'); load(); } catch (e) { } };
+window.pageRefresh = load;
+load();
+</script>
+{% endraw %}{% endblock %}

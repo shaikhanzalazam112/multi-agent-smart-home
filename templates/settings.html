@@ -1,0 +1,62 @@
+
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Thresholds &amp; Preferences</h1>
+<p>Thresholds are used in rules as <code>$threshold</code> values. Changing them directly affects the system's reasoning and decision-making behavior.</p></div>
+  <div class="row-gap"><button class="btn danger" id="reset"><span data-icon="refresh" data-size="16"></span> Reset Simulation</button>
+  <button class="btn primary" id="save"><span data-icon="check" data-size="16"></span> Save Settings</button></div></div>
+<div class="grid g2" id="groups"></div>
+<div class="grid g2 mt">
+  <div class="card"><h3><span data-icon="settings"></span> Automation Preferences</h3><div id="prefs"></div></div>
+  <div class="card"><h3><span data-icon="cpu"></span> System Information</h3>
+    <div class="list small">
+      <div class="item">Reasoning: custom forward-chaining engine (Python)</div>
+      <div class="item">Safety limit: 20 inference cycles per agent run</div>
+      <div class="item">Conflict policy: Security 100 &gt; Manual 90 &gt; Climate 60 &gt; Lighting 50 &gt; Energy 30</div>
+      <div class="item amber">Prototype simulation only. No real IoT devices or security services are connected.</div>
+    </div></div>
+</div>
+{% endblock %}
+{% block scripts %}{% raw %}
+<script>
+let S = null;
+const GROUPS = [
+  ['Climate thresholds', 'thermo', ['fan_on_temp', 'fan_off_temp', 'ac_on_temp', 'ac_off_temp', 'ac_target']],
+  ['Lighting thresholds', 'bulb', ['dark_below', 'bright_above']],
+  ['Energy thresholds', 'zap', ['multi_device_count', 'saving_ac_target']],
+  ['Security (fixed)', 'shield', ['safety_priority']]
+];
+const PREFS = [
+  ['energy_saving_mode', 'Energy-saving mode', 'ENG-03 will recommend increasing the AC temperature target.'],
+  ['ac_enabled', 'AC automation enabled', 'When disabled, CLM-03 will not turn on the AC automatically.'],
+  ['auto_run_on_change', 'Auto-run on sensor change', 'Automation will run automatically whenever a sensor value changes on the Smart Rooms page.']
+];
+async function load() {
+  S = await api('/api/state');
+  updateChrome(S.stats);
+  $('#groups').innerHTML = GROUPS.map(([title, ic, keys]) => `<div class="card"><h3>${icon(ic, 18)} ${title}</h3>
+    ${keys.map(k => { const m = S.threshold_meta[k], v = S.thresholds[k];
+      return `<div class="field"><label>${esc(m.label)} <b id="o-${k}">${v}</b></label>
+        <input type="range" data-th="${k}" min="${m.min}" max="${m.max}" step="1" value="${v}" ${m.editable ? '' : 'disabled'}></div>`; }).join('')}</div>`).join('');
+  $('#prefs').innerHTML = PREFS.map(([k, t, d]) => `<div class="field-row"><div><b>${t}</b><div class="muted small">${d}</div></div>
+    <label class="switch"><input type="checkbox" data-set="${k}" ${S.settings[k] ? 'checked' : ''}><span></span></label></div>`).join('');
+}
+document.addEventListener('input', e => {
+  const t = e.target; if (t.dataset && t.dataset.th) $('#o-' + t.dataset.th).textContent = t.value;
+});
+$('#save').onclick = async () => {
+  const body = { thresholds: {}, settings: {} };
+  $$('[data-th]').forEach(el => { if (!el.disabled) body.thresholds[el.dataset.th] = Number(el.value); });
+  $$('[data-set]').forEach(el => { body.settings[el.dataset.set] = el.checked; });
+  try { await api('/api/settings', 'POST', body); toast('Settings saved successfully. Updated thresholds will take effect during the next automation run.', 'success'); await load(); } catch (e) { }
+};
+$('#reset').onclick = async () => {
+  if (!confirm('The entire simulation will be restored to its default state. All rules will be enabled and the logs will be cleared. Do you want to continue?')) return;
+  try { await api('/api/reset', 'POST', {}); toast('Simulation has been reset successfully.', 'success'); await load(); refreshChrome(); } catch (e) { }
+};
+window.pageRefresh = load;
+load();
+</script>
+{% endraw %}{% endblock %}

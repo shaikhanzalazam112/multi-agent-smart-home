@@ -1,0 +1,304 @@
+[
+  {
+    "id": "LGT-D1", "agent": "lighting", "kind": "inference", "priority": 90, "applies_to": "light",
+    "if_text": "IF brightness(room) < dark_below",
+    "then_text": "THEN derive is_dark(room)",
+    "if": [{"pred": "brightness", "subject": "?room", "op": "<", "value": "$dark_below", "bind": "?b"}],
+    "then": [{"type": "derive", "pred": "is_dark", "subject": "?room", "value": "?b"}],
+    "explanation": "Ambient brightness in {room} is {b}, below the dark threshold ({dark_below}), so the room is classified as DARK."
+  },
+  {
+    "id": "LGT-D2", "agent": "lighting", "kind": "inference", "priority": 90, "applies_to": "light",
+    "if_text": "IF brightness(room) > bright_above",
+    "then_text": "THEN derive is_bright(room)",
+    "if": [{"pred": "brightness", "subject": "?room", "op": ">", "value": "$bright_above", "bind": "?b"}],
+    "then": [{"type": "derive", "pred": "is_bright", "subject": "?room", "value": "?b"}],
+    "explanation": "Ambient brightness in {room} is {b}, above the bright threshold ({bright_above}), so the room is classified as BRIGHT."
+  },
+  {
+    "id": "LGT-01", "agent": "lighting", "kind": "action", "priority": 50, "applies_to": "light",
+    "if_text": "IF is_dark(room) AND presence(room) = TRUE AND light in room is OFF",
+    "then_text": "THEN propose light ON",
+    "if": [
+      {"pred": "is_dark", "subject": "?room", "op": "==", "value": "?b"},
+      {"pred": "presence", "subject": "?room", "op": "==", "value": true},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "light"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "OFF"}
+    ],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "ON", "params": {}}],
+    "explanation": "{room} is dark (brightness {b}) and a person is present, so light {dev} should be ON."
+  },
+  {
+    "id": "LGT-02", "agent": "lighting", "kind": "action", "priority": 50, "applies_to": "light",
+    "if_text": "IF is_bright(room) AND light in room is ON",
+    "then_text": "THEN propose light OFF",
+    "if": [
+      {"pred": "is_bright", "subject": "?room", "op": "==", "value": "?b"},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "light"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "ON"}
+    ],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "OFF", "params": {}}],
+    "explanation": "{room} has enough daylight (brightness {b}), so light {dev} is not needed and should be OFF."
+  },
+  {
+    "id": "LGT-03", "agent": "lighting", "kind": "action", "priority": 55, "applies_to": "light",
+    "if_text": "IF presence(room) = FALSE AND light in room is ON",
+    "then_text": "THEN propose light OFF",
+    "if": [
+      {"pred": "presence", "subject": "?room", "op": "==", "value": false},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "light"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "ON"}
+    ],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "OFF", "params": {}}],
+    "explanation": "{room} is unoccupied, so light {dev} should be OFF."
+  },
+
+  {
+    "id": "CLM-D1", "agent": "climate", "kind": "inference", "priority": 90, "applies_to": "fan",
+    "if_text": "IF temperature(room) > fan_on_temp",
+    "then_text": "THEN derive is_hot(room)",
+    "if": [{"pred": "temperature", "subject": "?room", "op": ">", "value": "$fan_on_temp", "bind": "?t"}],
+    "then": [{"type": "derive", "pred": "is_hot", "subject": "?room", "value": "?t"}],
+    "explanation": "Temperature in {room} is {t} °C, above the fan threshold ({fan_on_temp} °C), so the room is HOT."
+  },
+  {
+    "id": "CLM-D2", "agent": "climate", "kind": "inference", "priority": 90, "applies_to": "fan",
+    "if_text": "IF temperature(room) < fan_off_temp",
+    "then_text": "THEN derive is_cold(room)",
+    "if": [{"pred": "temperature", "subject": "?room", "op": "<", "value": "$fan_off_temp", "bind": "?t"}],
+    "then": [{"type": "derive", "pred": "is_cold", "subject": "?room", "value": "?t"}],
+    "explanation": "Temperature in {room} is {t} °C, below the cooling threshold ({fan_off_temp} °C), so the room is COOL."
+  },
+  {
+    "id": "CLM-01", "agent": "climate", "kind": "action", "priority": 60, "applies_to": "fan",
+    "if_text": "IF is_hot(room) AND presence(room) = TRUE AND fan in room is OFF",
+    "then_text": "THEN propose fan ON",
+    "if": [
+      {"pred": "is_hot", "subject": "?room", "op": "==", "value": "?t"},
+      {"pred": "presence", "subject": "?room", "op": "==", "value": true},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "fan"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "OFF"}
+    ],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "ON", "params": {}}],
+    "explanation": "{room} is hot ({t} °C) and occupied, so fan {dev} should be ON."
+  },
+  {
+    "id": "CLM-02", "agent": "climate", "kind": "action", "priority": 60, "applies_to": "fan",
+    "if_text": "IF is_cold(room) AND fan in room is ON",
+    "then_text": "THEN propose fan OFF",
+    "if": [
+      {"pred": "is_cold", "subject": "?room", "op": "==", "value": "?t"},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "fan"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "ON"}
+    ],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "OFF", "params": {}}],
+    "explanation": "{room} is cool ({t} °C), so fan {dev} is not needed and should be OFF."
+  },
+  {
+    "id": "CLM-03", "agent": "climate", "kind": "action", "priority": 60, "applies_to": "ac",
+    "if_text": "IF temperature(room) > ac_on_temp AND presence(room) AND AC is enabled AND AC in room is OFF",
+    "then_text": "THEN propose AC ON (target = ac_target)",
+    "if": [
+      {"pred": "temperature", "subject": "?room", "op": ">", "value": "$ac_on_temp", "bind": "?t"},
+      {"pred": "presence", "subject": "?room", "op": "==", "value": true},
+      {"pred": "setting", "subject": "ac_enabled", "op": "==", "value": true},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "ac"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "OFF"}
+    ],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "ON", "params": {"target_temp": "$ac_target"}}],
+    "explanation": "{room} is very hot ({t} °C, above {ac_on_temp} °C), occupied, and AC automation is enabled, so {dev} should cool to {ac_target} °C."
+  },
+  {
+    "id": "CLM-04", "agent": "climate", "kind": "action", "priority": 60, "applies_to": "ac",
+    "if_text": "IF temperature(room) < ac_off_temp AND AC in room is ON",
+    "then_text": "THEN propose AC OFF",
+    "if": [
+      {"pred": "temperature", "subject": "?room", "op": "<", "value": "$ac_off_temp", "bind": "?t"},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "ac"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "ON"}
+    ],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "OFF", "params": {}}],
+    "explanation": "{room} is already comfortable ({t} °C, below {ac_off_temp} °C), so {dev} can be switched OFF."
+  },
+
+  {
+    "id": "SEC-D1", "agent": "security", "kind": "inference", "priority": 90, "applies_to": "any",
+    "if_text": "IF home_occupied(home) = FALSE",
+    "then_text": "THEN derive home_empty(home)",
+    "if": [{"pred": "home_occupied", "subject": "home", "op": "==", "value": false}],
+    "then": [{"type": "derive", "pred": "home_empty", "subject": "home", "value": true}],
+    "explanation": "The home is marked as unoccupied, so it is classified as EMPTY."
+  },
+  {
+    "id": "SEC-01", "agent": "security", "kind": "action", "priority": 100, "applies_to": "any",
+    "if_text": "IF home_empty AND motion(room) = TRUE",
+    "then_text": "THEN raise HIGH security alert",
+    "if": [
+      {"pred": "home_empty", "subject": "home", "op": "==", "value": true},
+      {"pred": "motion", "subject": "?room", "op": "==", "value": true}
+    ],
+    "then": [
+      {"type": "emit", "kind": "alert", "level": "HIGH", "location": "?room", "message": "Motion detected in {room} while nobody is home."},
+      {"type": "derive", "pred": "alert_active", "subject": "?room", "value": true}
+    ],
+    "explanation": "Nobody is home but the motion sensor in {room} is triggered: possible intruder."
+  },
+  {
+    "id": "SEC-02", "agent": "security", "kind": "action", "priority": 100, "applies_to": "any",
+    "if_text": "IF home_empty AND main_door = open",
+    "then_text": "THEN raise WARNING",
+    "if": [
+      {"pred": "home_empty", "subject": "home", "op": "==", "value": true},
+      {"pred": "door", "subject": "main_door", "op": "==", "value": "open"}
+    ],
+    "then": [{"type": "emit", "kind": "alert", "level": "WARNING", "location": "main_door", "message": "Main door is open while nobody is home."}],
+    "explanation": "The main door is open while the home is unoccupied."
+  },
+  {
+    "id": "SEC-03", "agent": "security", "kind": "action", "priority": 100, "applies_to": "light",
+    "if_text": "IF alert_active(room) AND brightness(room) < dark_below",
+    "then_text": "THEN propose light ON (deterrence, safety priority)",
+    "if": [
+      {"pred": "alert_active", "subject": "?room", "op": "==", "value": true},
+      {"pred": "brightness", "subject": "?room", "op": "<", "value": "$dark_below", "bind": "?b"},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "light"}
+    ],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "ON", "params": {}}],
+    "explanation": "Security alert in {room} and the room is dark (brightness {b}); light {dev} is turned ON as a deterrent."
+  },
+  {
+    "id": "SEC-04", "agent": "security", "kind": "action", "priority": 100, "applies_to": "any",
+    "if_text": "IF home_empty AND window(room) = open",
+    "then_text": "THEN raise WARNING",
+    "if": [
+      {"pred": "home_empty", "subject": "home", "op": "==", "value": true},
+      {"pred": "window", "subject": "?room", "op": "==", "value": "open"}
+    ],
+    "then": [{"type": "emit", "kind": "alert", "level": "WARNING", "location": "?room", "message": "Window in {room} is open while nobody is home."}],
+    "explanation": "The window in {room} is open while the home is unoccupied."
+  },
+
+  {
+    "id": "ENG-D1", "agent": "energy", "kind": "inference", "priority": 90, "applies_to": "any",
+    "if_text": "IF presence(room) = FALSE AND a device in room is ON",
+    "then_text": "THEN derive unnecessary_device(device)",
+    "if": [
+      {"pred": "presence", "subject": "?room", "op": "==", "value": false},
+      {"pred": "device_room", "subject": "?dev", "op": "==", "value": "?room"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "ON"}
+    ],
+    "then": [{"type": "derive", "pred": "unnecessary_device", "subject": "?dev", "value": "?room"}],
+    "explanation": "{dev} is ON in {room}, but nobody is in that room, so it is classified as UNNECESSARY."
+  },
+  {
+    "id": "ENG-01", "agent": "energy", "kind": "action", "priority": 30, "applies_to": "any",
+    "if_text": "IF unnecessary_device(device)",
+    "then_text": "THEN propose device OFF",
+    "if": [{"pred": "unnecessary_device", "subject": "?dev", "op": "==", "value": "?room"}],
+    "then": [{"type": "emit", "kind": "proposal", "device": "?dev", "command": "OFF", "params": {}}],
+    "explanation": "{dev} consumes energy in the empty {room}; switching it OFF saves energy."
+  },
+  {
+    "id": "ENG-02", "agent": "energy", "kind": "action", "priority": 30, "applies_to": "any",
+    "if_text": "IF count(unnecessary devices) >= multi_device_count",
+    "then_text": "THEN generate energy-saving recommendation",
+    "if": [{"count": {"pred": "unnecessary_device"}, "op": ">=", "value": "$multi_device_count", "bind": "?n"}],
+    "then": [{"type": "emit", "kind": "recommend", "message": "{n} unnecessary devices are running in empty rooms. Switch them OFF to save energy."}],
+    "explanation": "{n} devices are ON in empty rooms, which reaches the limit of {multi_device_count}."
+  },
+  {
+    "id": "ENG-03", "agent": "energy", "kind": "action", "priority": 30, "applies_to": "ac",
+    "if_text": "IF energy_saving_mode AND AC is ON AND AC target < saving_ac_target",
+    "then_text": "THEN recommend raising the AC target",
+    "if": [
+      {"pred": "setting", "subject": "energy_saving_mode", "op": "==", "value": true},
+      {"pred": "device_type", "subject": "?dev", "op": "==", "value": "ac"},
+      {"pred": "device_state", "subject": "?dev", "op": "==", "value": "ON"},
+      {"pred": "device_target_temp", "subject": "?dev", "op": "<", "value": "$saving_ac_target", "bind": "?tt"}
+    ],
+    "then": [{"type": "emit", "kind": "recommend", "message": "Energy-saving mode is ON: raise the target of {dev} from {tt} °C to {saving_ac_target} °C."}],
+    "explanation": "Energy-saving mode is enabled and {dev} is set to {tt} °C, which is below {saving_ac_target} °C."
+  },
+
+  {
+    "id": "CRD-01", "agent": "coordinator", "kind": "conflict", "stage": 1, "priority": 120, "locked": true, "applies_to": "any",
+    "if_text": "IF a proposal targets a device in MANUAL mode AND proposal priority < safety_priority",
+    "then_text": "THEN suppress the proposal (manual control is respected)",
+    "if": [
+      {"pred": "proposal_device", "subject": "?p", "op": "==", "value": "?dev"},
+      {"pred": "device_mode", "subject": "?dev", "op": "==", "value": "MANUAL"},
+      {"pred": "proposal_priority", "subject": "?p", "op": "==", "value": "?pr"},
+      {"pred": "proposal_rule", "subject": "?p", "op": "==", "value": "?r"},
+      {"test": ["?pr", "<", "$safety_priority"]}
+    ],
+    "then": [
+      {"type": "derive", "pred": "suppressed", "subject": "?p", "value": "Device {dev} is in MANUAL mode; proposal {p} from {r} (priority {pr}) is below the safety priority ({safety_priority}), so manual control is respected."},
+      {"type": "emit", "kind": "suppress", "proposal": "?p", "by": null, "reason": "Device {dev} is in MANUAL mode; proposal {p} from {r} (priority {pr}) is below the safety priority ({safety_priority}), so manual control is respected."}
+    ],
+    "explanation": "Manual mode on {dev} blocks the automatic proposal {p} from {r}."
+  },
+  {
+    "id": "CRD-02", "agent": "coordinator", "kind": "conflict", "stage": 2, "priority": 110, "locked": true, "applies_to": "any",
+    "if_text": "IF two proposals give opposite commands for the same device AND priority(A) > priority(B)",
+    "then_text": "THEN suppress proposal B (higher priority wins)",
+    "if": [
+      {"pred": "proposal_device", "subject": "?p1", "op": "==", "value": "?dev"},
+      {"pred": "proposal_device", "subject": "?p2", "op": "==", "value": "?dev"},
+      {"test": ["?p1", "!=", "?p2"]},
+      {"pred": "proposal_command", "subject": "?p1", "op": "==", "value": "?c1"},
+      {"pred": "proposal_command", "subject": "?p2", "op": "==", "value": "?c2"},
+      {"test": ["?c1", "!=", "?c2"]},
+      {"pred": "proposal_priority", "subject": "?p1", "op": "==", "value": "?pr1"},
+      {"pred": "proposal_priority", "subject": "?p2", "op": "==", "value": "?pr2"},
+      {"test": ["?pr1", ">", "?pr2"]},
+      {"pred": "proposal_rule", "subject": "?p1", "op": "==", "value": "?r1"},
+      {"pred": "proposal_rule", "subject": "?p2", "op": "==", "value": "?r2"},
+      {"pred": "suppressed", "subject": "?p1", "absent": true},
+      {"pred": "suppressed", "subject": "?p2", "absent": true}
+    ],
+    "then": [
+      {"type": "derive", "pred": "suppressed", "subject": "?p2", "value": "Proposal {p2} ({r2}, priority {pr2}) wants {c2} on {dev}, but {p1} ({r1}, priority {pr1}) wants {c1}; the higher priority wins."},
+      {"type": "emit", "kind": "suppress", "proposal": "?p2", "by": "?p1", "reason": "Proposal {p2} ({r2}, priority {pr2}) wants {c2} on {dev}, but {p1} ({r1}, priority {pr1}) wants {c1}; the higher priority wins."}
+    ],
+    "explanation": "{r1} (priority {pr1}) overrides {r2} (priority {pr2}) on {dev}."
+  },
+  {
+    "id": "CRD-03", "agent": "coordinator", "kind": "conflict", "stage": 2, "priority": 105, "locked": true, "applies_to": "any",
+    "if_text": "IF ON and OFF proposals for the same device have EQUAL priority",
+    "then_text": "THEN suppress the ON proposal (conservative OFF wins ties)",
+    "if": [
+      {"pred": "proposal_device", "subject": "?p1", "op": "==", "value": "?dev"},
+      {"pred": "proposal_device", "subject": "?p2", "op": "==", "value": "?dev"},
+      {"pred": "proposal_command", "subject": "?p1", "op": "==", "value": "ON"},
+      {"pred": "proposal_command", "subject": "?p2", "op": "==", "value": "OFF"},
+      {"pred": "proposal_priority", "subject": "?p1", "op": "==", "value": "?pr"},
+      {"pred": "proposal_priority", "subject": "?p2", "op": "==", "value": "?pr"},
+      {"pred": "suppressed", "subject": "?p1", "absent": true},
+      {"pred": "suppressed", "subject": "?p2", "absent": true}
+    ],
+    "then": [
+      {"type": "derive", "pred": "suppressed", "subject": "?p1", "value": "Tie in priority ({pr}) between ON and OFF for {dev}; the conservative OFF action wins."},
+      {"type": "emit", "kind": "suppress", "proposal": "?p1", "by": "?p2", "reason": "Tie in priority ({pr}) between ON and OFF for {dev}; the conservative OFF action wins."}
+    ],
+    "explanation": "Equal priority ({pr}) on {dev}: OFF wins the tie."
+  },
+  {
+    "id": "CRD-04", "agent": "coordinator", "kind": "conflict", "stage": 2, "priority": 100, "locked": true, "applies_to": "any",
+    "if_text": "IF any agent raises an alert",
+    "then_text": "THEN forward the alert to the log (alerts are never suppressed)",
+    "if": [
+      {"pred": "alert_level", "subject": "?a", "op": "==", "value": "?lvl"},
+      {"pred": "alert_message", "subject": "?a", "op": "==", "value": "?msg"}
+    ],
+    "then": [{"type": "emit", "kind": "forward_alert", "alert": "?a", "level": "?lvl", "message": "Alert {a} ({lvl}) forwarded; alerts are never suppressed by energy or comfort preferences."}],
+    "explanation": "Alert {a} of level {lvl} is always forwarded."
+  }
+]

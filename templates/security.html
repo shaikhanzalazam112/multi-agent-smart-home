@@ -1,0 +1,58 @@
+
+{% extends "base.html" %}
+{% block title %}Security Center{% endblock %}
+{% block heading %}Security Center{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Simulated Security Monitoring</h1>
+<p>Simulate door, window, and motion sensor activity. Click "Apply &amp; Run" to execute the Security Agent's rules. This is a prototype simulation only, not a real security service.</p></div></div>
+<div id="banner" class="mb"></div>
+<div class="grid g2">
+  <div class="card"><h3><span data-icon="door"></span> Door, Window &amp; Motion Simulation</h3>
+    <div class="field-row"><span>Home occupied</span><label class="switch"><input type="checkbox" id="occ"><span></span></label></div>
+    <div class="field-row"><span>Main door</span><select id="door"><option value="closed">Closed</option><option value="open">Open</option></select></div>
+    <div id="rooms"></div>
+    <div class="mt"><button class="btn primary" id="apply"><span data-icon="shield" data-size="16"></span> Apply &amp; Run Security Check</button></div>
+    <p class="muted small mt">Note: Running this check executes the complete automation system (all agents), because conflicts between the Security Agent and other agents must also be resolved.</p></div>
+  <div class="card"><h3><span data-icon="alert"></span> Active Alerts</h3><div class="list" id="active"></div></div>
+</div>
+<h2 class="section-title"><span data-icon="list"></span> Alert History</h2>
+<div id="history"></div>
+<p class="muted small mt" id="disc"></p>
+{% endblock %}
+{% block scripts %}{% raw %}
+<script>
+async function load() {
+  const s = await api('/api/security');
+  const cls = secClass(s.status);
+  $('#banner').innerHTML = `<div class="banner ${cls}">${icon('shield', 32)}<div><div class="muted small">Security status</div><div class="big txt-${cls}">${esc(s.status)}</div></div></div>`;
+  $('#occ').checked = s.home_occupied;
+  $('#door').value = s.door;
+  $('#rooms').innerHTML = Object.entries(s.rooms).map(([rid, r]) => `
+    <div class="item" style="margin-top:10px"><b>${esc(r.name)}</b>
+      <div class="field-row"><span class="muted">Window</span><select data-r="${rid}" data-k="window"><option value="closed" ${r.window === 'closed' ? 'selected' : ''}>Closed</option><option value="open" ${r.window === 'open' ? 'selected' : ''}>Open</option></select></div>
+      <div class="field-row" style="margin-bottom:0"><span class="muted">Motion detected</span><label class="switch"><input type="checkbox" data-r="${rid}" data-k="motion" ${r.motion ? 'checked' : ''}><span></span></label></div></div>`).join('');
+  $('#active').innerHTML = s.active_alerts.length ? s.active_alerts.map(a => `
+    <div class="item ${a.level === 'HIGH' ? 'red' : 'amber'}">${badge(a.level, a.level === 'HIGH' ? 'red' : 'amber')} <b>${esc(a.rule_id)}</b><br>${esc(a.message)}
+    <div class="muted small" style="margin-top:4px">${esc(a.explanation)}</div></div>`).join('') : '<div class="empty">No active alerts.</div>';
+  $('#history').innerHTML = s.history.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Run</th><th>Level</th><th>Rule</th><th>Location</th><th>Message</th></tr></thead><tbody>
+    ${s.history.map(h => `<tr><td>${esc(h.time)}</td><td>#${h.run}</td><td>${badge(h.level, h.level === 'HIGH' ? 'red' : 'amber')}</td><td>${esc(h.rule_id)}</td><td>${esc(h.location)}</td><td>${esc(h.message)}</td></tr>`).join('')}</tbody></table></div>` :
+    '<div class="card empty">Alert history is empty.</div>';
+  $('#disc').textContent = s.disclaimer;
+  $$('[data-icon]', $('#banner')).forEach(el => { el.innerHTML = icon(el.dataset.icon, 18); });
+}
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'occ' && t.checked === false) { /* presence will be cleared by backend */ }
+});
+$('#apply').onclick = () => {
+  const f = { home_occupied: $('#occ').checked, door: $('#door').value, rooms: {} };
+  $$('[data-r]').forEach(el => {
+    f.rooms[el.dataset.r] = f.rooms[el.dataset.r] || {};
+    f.rooms[el.dataset.r][el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  runAutomation(f, $('#apply'));
+};
+window.pageRefresh = load;
+load();
+</script>
+{% endraw %}{% endblock %}

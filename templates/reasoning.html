@@ -1,0 +1,131 @@
+
+{% extends "base.html" %}
+{% block title %}AI Reasoning Center{% endblock %}
+{% block heading %}AI Reasoning Center{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Forward-Chaining Inference Trace</h1>
+<p>This page shows the complete KRR pipeline: facts &rarr; matched rules &rarr; fired rules &rarr; agent proposals &rarr; conflict resolution &rarr; final actions &rarr; explanations.</p></div></div>
+<div id="root"></div>
+{% endblock %}
+{% block scripts %}{% raw %}
+<script>
+let R = null, stepFilter = 'all', factMode = 'before', factQ = '';
+
+function cyclesBlock(a) {
+  if (!a.cycles.length) return '<div class="muted small">No rules matched for this agent.</div>';
+  return a.cycles.map(c => `<div class="cycle"><b>Cycle ${c.cycle}${c.stage ? ' (stage ' + c.stage + ')' : ''}</b>
+    <div class="small muted" style="margin:4px 0">Matched (${c.matched.length}):
+      ${c.matched.map(m => `<code class="fact">${esc(m.rule_id)}${Object.keys(m.bindings).length ? ' ' + esc(Object.entries(m.bindings).map(([k, v]) => k + '=' + v).join(', ')) : ''}</code>`).join('')}</div>
+    <div class="small">Fired: ${c.fired.map(f => `<code class="act">${esc(f)}</code>`).join('')}</div></div>`).join('');
+}
+
+function stepCard(s) {
+  const c = agentColor(s.agent_key);
+  return `<div class="step" style="--c:${c}"><div class="step-n">${s.n}</div><div class="step-body">
+    <div class="step-head"><b>${esc(s.rule_id)}</b>${agentChip(s.agent_key, s.agent_name)}${badge('priority ' + s.priority, 'violet')}${badge('cycle ' + s.cycle, 'gray')}</div>
+    <div class="kv"><span>IF</span><code>${esc(s.condition)}</code></div>
+    <div class="kv"><span>MATCHED</span><div>${s.matched_facts.map(f => `<code class="fact">${esc(f)}</code>`).join('')}</div></div>
+    <div class="kv"><span>THEN</span><div>${s.actions.map(a => `<code class="act">${esc(a)}</code>`).join('')}</div></div>
+    <div class="kv"><span>WHY</span><div>${esc(s.explanation)}</div></div></div></div>`;
+}
+
+function factsTable() {
+  const src = factMode === 'before' ? R.facts_before : R.facts_after;
+  const q = factQ.toLowerCase();
+  const rows = src.filter(f => (factMode === 'derived' ? f.derived : true) && (!q || (f.predicate + f.subject + f.value).toLowerCase().includes(q)));
+  return `<div class="table-wrap" style="max-height:380px"><table><thead><tr><th>Predicate</th><th>Subject</th><th>Value</th><th>Type</th></tr></thead><tbody>
+    ${rows.map(f => `<tr class="${f.derived ? 'derived-row' : ''}"><td>${esc(f.predicate)}</td><td>${esc(f.subject)}</td><td><b>${esc(fmtVal(f.value))}</b></td><td>${f.derived ? badge('derived', 'violet') : badge('sensor/input', 'gray')}</td></tr>`).join('')}</tbody></table></div>
+    <p class="muted small mt">${rows.length} fact(s)</p>`;
+}
+
+function render() {
+  const r = R, co = r.coordinator, sm = r.summary;
+  const supIds = new Set(co.suppressed_proposals.map(s => s.id));
+  const supMap = {}; co.suppressed_proposals.forEach(s => { supMap[s.id] = s; });
+  const steps = r.steps.filter(s => stepFilter === 'all' || s.agent_key === stepFilter);
+  const allAgents = r.agents.concat([co]);
+
+  $('#root').innerHTML = `
+  <div class="row-gap mb">${badge('Run #' + r.run_id, 'blue')}${badge(r.time, 'gray')}${badge(sm.rules_fired + ' rules fired', 'violet')}${badge(sm.proposals + ' proposals', 'blue')}
+    ${badge(sm.suppressed + ' suppressed', 'amber')}${badge(sm.actions_applied + ' actions applied', 'green')}${badge(sm.alerts + ' alerts', sm.alerts ? 'red' : 'gray')}${badge(sm.recommendations + ' recommendations', 'green')}</div>
+
+  <div class="pipeline mb">
+    <div class="pipe"><b>1. REPRESENT</b><div class="n">${r.facts_before.length}</div><div class="small muted">facts in working memory</div></div>
+    <div class="pipe"><b>2. REASON</b><div class="n">${sm.rules_fired}</div><div class="small muted">rule firings across ${allAgents.length} agents</div></div>
+    <div class="pipe"><b>3. DECIDE</b><div class="n">${co.final_actions.length}</div><div class="small muted">final device decisions (${sm.actions_applied} changed state)</div></div>
+    <div class="pipe"><b>4. EXPLAIN</b><div class="n">${r.explanations.length}</div><div class="small muted">human-readable explanations</div></div>
+  </div>
+
+  <h2 class="section-title"><span data-icon="db"></span> Current Facts</h2>
+  <div class="card"><div class="h-row mb"><div class="tabs" style="margin:0">
+      <button class="tab ${factMode === 'before' ? 'on' : ''}" data-fm="before">Input facts</button>
+      <button class="tab ${factMode === 'after' ? 'on' : ''}" data-fm="after">After inference</button>
+      <button class="tab ${factMode === 'derived' ? 'on' : ''}" data-fm="derived">Derived only</button></div>
+      <input type="text" id="fq" placeholder="Filter facts..." value="${esc(factQ)}"></div>
+    <div id="facts">${factsTable()}</div></div>
+
+  <h2 class="section-title"><span data-icon="cpu"></span> Matched &amp; Fired Rules (per agent)</h2>
+  ${allAgents.map(a => `<details ${a.trace.length ? 'open' : ''}><summary>${agentChip(a.agent_key, a.agent)}
+      ${badge(a.cycle_count + ' cycle(s)', 'gray')}${badge(a.trace.length + ' fired', a.trace.length ? 'violet' : 'gray')}
+      ${badge(a.rules_enabled + '/' + a.rules_total + ' rules enabled', 'blue')}${a.stopped === 'safety_limit' ? badge('SAFETY LIMIT HIT', 'red') : badge('fixpoint reached', 'green')}</summary>
+      <div class="inner">${cyclesBlock(a)}
+      ${a.disabled_rules.length ? `<div class="small muted mt">Disabled rules: ${a.disabled_rules.map(x => `<code class="bind">${esc(x)}</code>`).join('')}</div>` : ''}</div></details>`).join('')}
+
+  <h2 class="section-title"><span data-icon="branch"></span> Inference Steps</h2>
+  <div class="tabs"><button class="tab ${stepFilter === 'all' ? 'on' : ''}" data-sf="all">All (${r.steps.length})</button>
+    ${allAgents.map(a => `<button class="tab ${stepFilter === a.agent_key ? 'on' : ''}" data-sf="${a.agent_key}">${esc(AGENT_META[a.agent_key].short)} (${a.trace.length})</button>`).join('')}</div>
+  ${steps.length ? steps.map(stepCard).join('') : '<div class="card empty">No inference steps available for this filter.</div>'}
+
+  <h2 class="section-title"><span data-icon="users"></span> Agent Decisions (Proposals to Coordinator)</h2>
+  ${co.proposals.length ? `<div class="table-wrap"><table><thead><tr><th>ID</th><th>Agent</th><th>Rule</th><th>Device</th><th>Command</th><th>Priority</th><th>Status</th></tr></thead><tbody>
+    ${co.proposals.map(p => `<tr><td>${esc(p.id)}</td><td>${agentChip(p.agent, p.agent_name)}</td><td><b>${esc(p.rule_id)}</b></td><td>${esc(p.device)}</td><td>${badge(p.command, p.command === 'ON' ? 'green' : 'gray')}</td><td>${p.priority}</td>
+      <td>${supIds.has(p.id) ? badge('SUPPRESSED by ' + supMap[p.id].resolved_by_rule, 'amber') : badge('ACCEPTED', 'green')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">No agent proposed any device actions during this run.</div>'}
+  ${co.alerts.length ? `<div class="list mt">${co.alerts.map(a => `<div class="item ${a.level === 'HIGH' ? 'red' : 'amber'}">${badge(a.level, a.level === 'HIGH' ? 'red' : 'amber')} <b>${esc(a.rule_id)}</b> ${esc(a.message)}<div class="muted small">${esc(a.explanation)}</div></div>`).join('')}</div>` : ''}
+  ${co.recommendations.length ? `<div class="list mt">${co.recommendations.map(a => `<div class="item green">${badge('RECOMMENDATION', 'green')} <b>${esc(a.rule_id)}</b> ${esc(a.message)}</div>`).join('')}</div>` : ''}
+
+  <h2 class="section-title"><span data-icon="shield"></span> Conflict Resolution</h2>
+  ${co.resolution_events.length ? `<div class="list">${co.resolution_events.map(e => `<div class="item violet">
+      <b>${esc(e.resolved_by_rule)}</b> on <code class="bind">${esc(e.device)}</code><br>
+      Suppressed: ${esc(e.suppressed.rule_id)} (${esc(e.suppressed.agent_name)}, ${esc(e.suppressed.command)}, priority ${e.suppressed.priority})
+      ${e.by ? `<br>Winner: ${esc(e.by.rule_id)} (${esc(e.by.agent_name)}, ${esc(e.by.command)}, priority ${e.by.priority})` : ''}
+      <div class="muted small" style="margin-top:4px">${esc(e.reason)}</div></div>`).join('')}</div>` :
+    '<div class="card empty">No conflicts occurred during this run. To explore conflict scenarios, run S09 or S10 in the Scenario Lab.</div>'}
+
+  <h2 class="section-title"><span data-icon="check"></span> Final System Actions</h2>
+  ${co.final_actions.length ? `<div class="grid auto-lg">${co.final_actions.map(f => `<div class="card device ${f.command === 'ON' ? 'on' : ''}">
+      <div class="h-row"><b>${esc(f.device_name)}</b>${badge(f.command, f.command === 'ON' ? 'green' : 'gray')}</div>
+      <div class="row-gap" style="margin:8px 0">${f.changed ? badge('STATE CHANGED', 'green') : badge('ALREADY IN STATE', 'gray')}${badge('rule ' + f.winner_rule, 'violet')}${agentChip(f.winner_agent, f.winner_agent_name)}${badge('priority ' + f.priority, 'blue')}</div>
+      <div class="small">${esc(f.why)}</div></div>`).join('')}</div>` : '<div class="card empty">No final device actions were required. All devices are already in the correct state.</div>'}
+
+  <h2 class="section-title"><span data-icon="eye"></span> Human-readable Explanation</h2>
+  <div class="card"><div class="list">${r.explanations.map(x => `<div class="item small">${esc(x)}</div>`).join('')}</div></div>`;
+
+  // Replace data icons in dynamically generated headings
+  $$('[data-icon]', $('#root')).forEach(el => { el.innerHTML = icon(el.dataset.icon === 'users' ? 'cpu' : el.dataset.icon, 18); });
+}
+
+document.addEventListener('click', e => {
+  const fm = e.target.closest('[data-fm]'); const sf = e.target.closest('[data-sf]');
+  if (fm) { factMode = fm.dataset.fm; render(); }
+  if (sf) { stepFilter = sf.dataset.sf; render(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'fq') { factQ = e.target.value; $('#facts').innerHTML = factsTable(); }
+});
+
+async function load() {
+  R = await api('/api/reasoning');
+  if (!R) {
+    $('#root').innerHTML = `<div class="card empty"><h3>No inference run has been recorded yet</h3>
+      <p>Configure the sensors on the Smart Rooms page or run automation directly.</p>
+      <div class="row-gap" style="justify-content:center;margin-top:16px"><button class="btn primary" id="run-now">${icon('play', 16)} Run Automation</button>
+      <a class="btn" href="/testing">Open Scenario Lab</a></div></div>`;
+    $('#run-now').onclick = () => runAutomation(null, $('#run-now'));
+    return;
+  }
+  render();
+}
+window.pageRefresh = load;
+load();
+</script>
+{% endraw %}{% endblock %}

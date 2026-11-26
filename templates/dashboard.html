@@ -1,0 +1,52 @@
+
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Main Dashboard{% endblock %}
+{% block content %}
+<div id="hint"></div>
+<div class="grid g3" id="stats"></div>
+<div class="grid g2 mt">
+  <div class="card"><h3><span data-icon="cpu"></span> Agent Activity</h3><div class="list" id="agents"></div></div>
+  <div class="card"><h3><span data-icon="list"></span> Recent Decisions</h3><div class="list" id="log"></div></div>
+</div>
+<h2 class="section-title"><span data-icon="home"></span> Rooms Overview</h2>
+<div class="grid auto" id="rooms"></div>
+{% endblock %}
+{% block scripts %}{% raw %}
+<script>
+async function load() {
+  const [st, ag] = await Promise.all([api('/api/state'), api('/api/agents')]);
+  const s = st.stats;
+  updateChrome(s);
+  $('#hint').innerHTML = st.last_run_id === 0
+    ? `<div class="notice mb">Automation has not been run yet. To get started, configure the sensors on the <b>Smart Rooms</b> page or click <b>Run Automation</b> above.</div>` : '';
+  $('#stats').innerHTML = [
+    statCard('Total Devices', s.total_devices, `${s.manual_devices} in manual mode`, 'sliders', '#3b82f6'),
+    statCard('Active Devices', s.active_devices, `of ${s.total_devices} currently ON`, 'zap', '#22d3ee'),
+    statCard('Avg Temperature', s.avg_temperature + '°C', 'Across all rooms', 'thermo', '#fbbf24'),
+    statCard('Home Occupancy', esc(s.occupancy), s.occupied_rooms.length ? esc(s.occupied_rooms.join(', ')) : 'No room occupied', 'user', '#8b5cf6'),
+    statCard('Energy Consumption', s.total_power_w + ' W', 'Simulated live power', 'zap', '#34d399'),
+    statCard('Security Status', `<span class="txt-${secClass(s.security_status)}">${esc(s.security_status)}</span>`, s.active_alerts + ' active alert(s)', 'shield', '#fb7185')
+  ].join('');
+
+  $('#agents').innerHTML = ag.map(a => `
+    <div class="item"><div class="h-row">${agentChip(a.key, a.name)}${badge(a.rules_fired + ' rule(s) fired', a.rules_fired ? 'violet' : 'gray')}</div>
+    <div class="muted small" style="margin-top:6px">${esc(a.status)}</div></div>`).join('');
+
+  $('#log').innerHTML = st.recent_log.length ? st.recent_log.map(l => `
+    <div class="item"><div class="h-row"><span>${kindBadge(l.kind)} <b class="small">${esc(l.source)}</b></span><span class="t">${esc(l.time)}</span></div>
+    <div class="small" style="margin-top:5px">${esc(l.message)}</div></div>`).join('') : '<div class="empty">No decisions have been recorded yet.</div>';
+
+  $('#rooms').innerHTML = Object.values(st.rooms).map(r => {
+    const on = r.devices.filter(d => d.state === 'ON').length;
+    return `<div class="card"><div class="room-head"><h3>${esc(r.name)}</h3>${badge(r.presence ? 'Occupied' : 'Empty', r.presence ? 'green' : 'gray')}</div>
+      <div class="field-row"><span class="muted">${icon('thermo', 14)} Temperature</span><b>${r.temperature}°C</b></div>
+      <div class="field-row"><span class="muted">${icon('bulb', 14)} Brightness</span><b>${r.brightness}</b></div>
+      <div class="field-row"><span class="muted">${icon('zap', 14)} Devices ON</span><b>${on} / ${r.devices.length}</b></div>
+      <div class="row-gap">${r.motion ? badge('Motion', 'red') : ''}${r.window === 'open' ? badge('Window open', 'amber') : ''}</div></div>`;
+  }).join('');
+}
+window.pageRefresh = load;
+load();
+</script>
+{% endraw %}{% endblock %}

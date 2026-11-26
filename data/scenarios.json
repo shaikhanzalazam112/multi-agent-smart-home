@@ -1,0 +1,100 @@
+[
+  {
+    "id": "S01", "name": "Dark room with a person present",
+    "description": "Living room is dark and occupied, so the Lighting Agent should switch the light ON.",
+    "setup": {"rooms": {"living_room": {"brightness": 15}}},
+    "expect": {"device_states": {"light_living": "ON"}, "fired_rules": ["LGT-D1", "LGT-01"], "not_fired_rules": ["LGT-03"]}
+  },
+  {
+    "id": "S02", "name": "Bright room",
+    "description": "Living room has plenty of daylight while the light is ON, so the light should go OFF.",
+    "setup": {"rooms": {"living_room": {"brightness": 85}}, "devices": {"light_living": {"state": "ON"}}},
+    "expect": {"device_states": {"light_living": "OFF"}, "fired_rules": ["LGT-D2", "LGT-02"]}
+  },
+  {
+    "id": "S03", "name": "Empty room with lights ON",
+    "description": "Bedroom is empty but its light is ON. Lighting and Energy agents both propose OFF (no conflict).",
+    "setup": {"devices": {"light_bedroom": {"state": "ON"}}},
+    "expect": {"device_states": {"light_bedroom": "OFF"}, "fired_rules": ["LGT-03", "ENG-D1", "ENG-01"], "not_fired_rules": ["ENG-02"]}
+  },
+  {
+    "id": "S04", "name": "Temperature above the fan threshold",
+    "description": "Occupied living room at 29 °C: fan ON, AC stays OFF (below 30 °C).",
+    "setup": {"rooms": {"living_room": {"temperature": 29}}},
+    "expect": {"device_states": {"fan_living": "ON", "ac_living": "OFF"}, "fired_rules": ["CLM-D1", "CLM-01"], "not_fired_rules": ["CLM-03"]}
+  },
+  {
+    "id": "S05", "name": "Temperature below the cooling threshold",
+    "description": "Living room is 22 °C and the fan is ON, so the fan should go OFF.",
+    "setup": {"rooms": {"living_room": {"temperature": 22}}, "devices": {"fan_living": {"state": "ON"}}},
+    "expect": {"device_states": {"fan_living": "OFF"}, "fired_rules": ["CLM-D2", "CLM-02"]}
+  },
+  {
+    "id": "S06", "name": "Nobody home with motion detected",
+    "description": "Home is empty but the living room motion sensor is triggered: HIGH security alert.",
+    "setup": {"home_occupied": false, "rooms": {"living_room": {"motion": true}}},
+    "expect": {"alerts": ["SEC-01"], "fired_rules": ["SEC-D1", "SEC-01", "CRD-04"], "not_fired_rules": ["SEC-03"]}
+  },
+  {
+    "id": "S07", "name": "Main door open while nobody is home",
+    "description": "Main door is open and the home is unoccupied: security WARNING.",
+    "setup": {"home_occupied": false, "door": "open"},
+    "expect": {"alerts": ["SEC-02"], "not_fired_rules": ["SEC-01"]}
+  },
+  {
+    "id": "S08", "name": "Multiple unnecessary devices active",
+    "description": "Four devices are ON in empty rooms: all switched OFF and an energy-saving recommendation is produced.",
+    "setup": {"devices": {"light_bedroom": {"state": "ON"}, "fan_bedroom": {"state": "ON"},
+                          "light_kitchen": {"state": "ON"}, "fan_kitchen": {"state": "ON"}}},
+    "expect": {"device_states": {"light_bedroom": "OFF", "fan_bedroom": "OFF", "light_kitchen": "OFF", "fan_kitchen": "OFF"},
+               "recommendations": ["ENG-02"], "fired_rules": ["ENG-D1", "ENG-02"]}
+  },
+  {
+    "id": "S09", "name": "Conflicting agent decisions (Security vs Lighting vs Energy)",
+    "description": "Empty dark bedroom with motion and light ON. Lighting and Energy want OFF, Security wants ON. Security (priority 100) wins.",
+    "setup": {"home_occupied": false, "rooms": {"bedroom": {"brightness": 10, "motion": true}},
+              "devices": {"light_bedroom": {"state": "ON"}}},
+    "expect": {"device_states": {"light_bedroom": "ON"}, "suppressed": ["LGT-03", "ENG-01"],
+               "alerts": ["SEC-01"], "fired_rules": ["SEC-03", "CRD-02"]}
+  },
+  {
+    "id": "S10", "name": "Manual mode versus automatic mode",
+    "description": "Living room is dark and occupied, but the light is in MANUAL mode, so the automatic proposal is suppressed.",
+    "setup": {"rooms": {"living_room": {"brightness": 15}}, "modes": {"light_living": "MANUAL"}},
+    "expect": {"device_states": {"light_living": "OFF"}, "suppressed": ["LGT-01"], "fired_rules": ["CRD-01"]}
+  },
+  {
+    "id": "S11", "name": "Disabled rule",
+    "description": "LGT-01 is disabled: the room is detected as dark but the light stays OFF.",
+    "setup": {"rooms": {"living_room": {"brightness": 15}}, "rules_disabled": ["LGT-01"]},
+    "expect": {"device_states": {"light_living": "OFF"}, "fired_rules": ["LGT-D1"], "not_fired_rules": ["LGT-01"]}
+  },
+  {
+    "id": "S12", "name": "Multiple rooms with different sensor conditions",
+    "description": "Living room dark+occupied, bedroom hot+occupied, kitchen empty with light ON, bathroom bright with light ON.",
+    "setup": {"rooms": {"living_room": {"brightness": 10}, "bedroom": {"temperature": 31, "presence": true},
+                        "bathroom": {"brightness": 90, "presence": true}},
+              "devices": {"light_kitchen": {"state": "ON"}, "light_bathroom": {"state": "ON"}}},
+    "expect": {"device_states": {"light_living": "ON", "fan_bedroom": "ON", "ac_bedroom": "ON",
+                                 "light_kitchen": "OFF", "light_bathroom": "OFF"}}
+  },
+  {
+    "id": "S13", "name": "Window open while nobody is home",
+    "description": "Bedroom window is open and the home is empty: security WARNING.",
+    "setup": {"home_occupied": false, "rooms": {"bedroom": {"window": "open"}}},
+    "expect": {"alerts": ["SEC-04"], "fired_rules": ["SEC-D1", "SEC-04"]}
+  },
+  {
+    "id": "S14", "name": "Energy-saving mode recommendation",
+    "description": "Energy-saving mode is ON and the AC is set to 22 °C: the agent only RECOMMENDS a higher target (no forced action).",
+    "setup": {"settings": {"energy_saving_mode": true}, "devices": {"ac_living": {"state": "ON", "target_temp": 22}}},
+    "expect": {"device_states": {"ac_living": "ON"}, "recommendations": ["ENG-03"], "fired_rules": ["ENG-03"]}
+  },
+  {
+    "id": "S15", "name": "Security overrides manual mode",
+    "description": "Light is in MANUAL mode, but a security deterrence action (priority 100) is allowed to override manual control.",
+    "setup": {"home_occupied": false, "rooms": {"bedroom": {"brightness": 10, "motion": true}},
+              "modes": {"light_bedroom": "MANUAL"}},
+    "expect": {"device_states": {"light_bedroom": "ON"}, "alerts": ["SEC-01"], "fired_rules": ["SEC-03"], "not_fired_rules": ["CRD-01"]}
+  }
+]

@@ -1,0 +1,115 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-Agent Smart Home Automation</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="lp">
+  <nav class="lp-nav">
+    <div class="brand">
+      <div class="brand-logo" data-icon="home" data-size="22"></div>
+      <div><h1>Multi-Agent Smart Home Automation</h1><small>Knowledge Representation &amp; Reasoning</small></div>
+    </div>
+    <div class="lp-links">
+      <a class="l" href="#features">Features</a>
+      <a class="l" href="#krr">KRR Pipeline</a>
+      <a class="l" href="#agents">Agents</a>
+      <a class="btn primary" href="{{ url_for('dashboard') }}">Get Started <span data-icon="arrow" data-size="16"></span></a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div>
+      <span class="tag"><span data-icon="cpu" data-size="14"></span> KRR Semester Project &bull; Idea #34</span>
+      <h1>Multi-Agent <span class="grad">Smart Home</span> Automation</h1>
+      <p>Five intelligent software agents process sensor facts using rule-based forward chaining, resolve conflicts, and explain the reasoning behind every decision. The entire system is a software simulation that requires no physical hardware.</p>
+      <div class="row-gap">
+        <a class="btn primary" href="{{ url_for('dashboard') }}">Get Started <span data-icon="arrow" data-size="16"></span></a>
+        <a class="btn" href="{{ url_for('reasoning') }}"><span data-icon="branch" data-size="16"></span> AI Reasoning Center</a>
+        <a class="btn" href="{{ url_for('testing') }}"><span data-icon="flask" data-size="16"></span> Scenario Lab</a>
+      </div>
+      <div class="stats-row">
+        <div><b>5</b><span>Intelligent Agents</span></div>
+        <div><b>30+</b><span>IF-THEN Rules</span></div>
+        <div><b>15</b><span>Test Scenarios</span></div>
+        <div><b>4</b><span>Smart Rooms</span></div>
+      </div>
+    </div>
+    <div class="hero-art">
+      <svg viewBox="0 0 520 440" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+          <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#8b5cf6" stop-opacity=".08"/></linearGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <g stroke="url(#g1)" stroke-width="1.5" stroke-dasharray="6 6" fill="none" opacity=".8">
+          <line x1="260" y1="250" x2="70" y2="70"><animate attributeName="stroke-dashoffset" from="0" to="-48" dur="3s" repeatCount="indefinite"/></line>
+          <line x1="260" y1="250" x2="450" y2="70"><animate attributeName="stroke-dashoffset" from="0" to="-48" dur="3s" repeatCount="indefinite"/></line>
+          <line x1="260" y1="250" x2="60" y2="380"><animate attributeName="stroke-dashoffset" from="0" to="-48" dur="3s" repeatCount="indefinite"/></line>
+          <line x1="260" y1="250" x2="460" y2="380"><animate attributeName="stroke-dashoffset" from="0" to="-48" dur="3s" repeatCount="indefinite"/></line>
+        </g>
+        <polygon points="110,200 260,95 410,200" fill="url(#g2)" stroke="url(#g1)" stroke-width="2.5" filter="url(#glow)"/>
+        <rect x="130" y="200" width="260" height="170" rx="14" fill="url(#g2)" stroke="url(#g1)" stroke-width="2.5" filter="url(#glow)"/>
+        <rect x="155" y="225" width="62" height="46" rx="8" fill="#22d3ee" opacity=".85"><animate attributeName="opacity" values=".4;.95;.4" dur="3.2s" repeatCount="indefinite"/></rect>
+        <rect x="303" y="225" width="62" height="46" rx="8" fill="#fbbf24" opacity=".8"><animate attributeName="opacity" values=".9;.4;.9" dur="2.6s" repeatCount="indefinite"/></rect>
+        <rect x="155" y="295" width="62" height="46" rx="8" fill="#8b5cf6" opacity=".7"/>
+        <rect x="236" y="285" width="48" height="85" rx="8" fill="#0b1020" stroke="url(#g1)" stroke-width="2"/>
+        <circle cx="274" cy="330" r="3" fill="#22d3ee"/>
+        <circle cx="303" cy="318" r="14" fill="none" stroke="#34d399" stroke-width="2"/>
+        <circle cx="260" cy="250" r="16" fill="url(#g1)" filter="url(#glow)"><animate attributeName="r" values="14;19;14" dur="2.4s" repeatCount="indefinite"/></circle>
+        <g filter="url(#glow)">
+          <circle cx="70" cy="70" r="26" fill="#0b1020" stroke="#22d3ee" stroke-width="2.5"/><text x="70" y="75" text-anchor="middle" fill="#22d3ee" font-size="13" font-weight="700" font-family="Inter,sans-serif">LIGHT</text>
+          <circle cx="450" cy="70" r="26" fill="#0b1020" stroke="#3b82f6" stroke-width="2.5"/><text x="450" y="75" text-anchor="middle" fill="#60a5fa" font-size="13" font-weight="700" font-family="Inter,sans-serif">CLIMATE</text>
+          <circle cx="60" cy="380" r="26" fill="#0b1020" stroke="#fb7185" stroke-width="2.5"/><text x="60" y="385" text-anchor="middle" fill="#fb7185" font-size="12" font-weight="700" font-family="Inter,sans-serif">SECURITY</text>
+          <circle cx="460" cy="380" r="26" fill="#0b1020" stroke="#34d399" stroke-width="2.5"/><text x="460" y="385" text-anchor="middle" fill="#34d399" font-size="13" font-weight="700" font-family="Inter,sans-serif">ENERGY</text>
+        </g>
+        <text x="260" y="425" text-anchor="middle" fill="#8fa0c4" font-size="12" font-family="Inter,sans-serif">Central Coordinator Resolves Agent Conflicts</text>
+      </svg>
+    </div>
+  </section>
+
+  <section id="krr">
+    <div class="sec-h"><h2>REPRESENT &rarr; REASON &rarr; DECIDE &rarr; EXPLAIN</h2><p>The four stages of the KRR framework, each supported by a practical implementation.</p></div>
+    <div class="pipeline">
+      <div class="pipe"><b>REPRESENT</b><div class="small muted">Sensor facts, devices, rooms, relationships, thresholds, and rules are stored in a structured Knowledge Base.</div></div>
+      <div class="pipe"><b>REASON</b><div class="small muted">A custom forward-chaining engine performs rule matching, conflict-set generation, priority handling, refraction, and fixpoint detection.</div></div>
+      <div class="pipe"><b>DECIDE</b><div class="small muted">Four specialized agents propose actions, while the Coordinator resolves conflicts and selects the final actions.</div></div>
+      <div class="pipe"><b>EXPLAIN</b><div class="small muted">Every fired rule generates a trace showing matched facts, conditions, actions, priorities, and the reasoning behind the decision.</div></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="sec-h"><h2>A Fully Functional System</h2><p>Every page is connected to the backend.</p></div>
+    <div class="grid g3">
+      <div class="card feat"><div class="stat-ic" style="--c:#3b82f6"><span data-icon="grid"></span></div><h3>Live Dashboard</h3><p>Monitor devices, temperature, occupancy, energy consumption, and security status in one place.</p></div>
+      <div class="card feat"><div class="stat-ic" style="--c:#22d3ee"><span data-icon="home"></span></div><h3>Sensor Simulator</h3><p>Modify temperature, brightness, presence, door, window, and motion sensor values, then run the automation system.</p></div>
+      <div class="card feat"><div class="stat-ic" style="--c:#8b5cf6"><span data-icon="branch"></span></div><h3>AI Reasoning Center</h3><p>Explore sensor facts, matched rules, inference steps, conflict resolution, and final actions.</p></div>
+      <div class="card feat"><div class="stat-ic" style="--c:#fb7185"><span data-icon="shield"></span></div><h3>Security Center</h3><p>View simulated security alerts and warnings, with conflict resolution based on security priority.</p></div>
+      <div class="card feat"><div class="stat-ic" style="--c:#34d399"><span data-icon="zap"></span></div><h3>Energy Analytics</h3><p>Analyze device-level energy consumption, charts, and before-and-after comparisons.</p></div>
+      <div class="card feat"><div class="stat-ic" style="--c:#fbbf24"><span data-icon="flask"></span></div><h3>Scenario Lab</h3><p>Run 15 predefined test scenarios and compare expected outcomes with actual results.</p></div>
+    </div>
+  </section>
+
+  <section id="agents">
+    <div class="sec-h"><h2>Five Intelligent Agents</h2><p>Each agent has its own responsibilities, rules, and outputs.</p></div>
+    <div class="grid g3">
+      <div class="card"><h3><span class="chip" style="--c:#22d3ee">Lighting Agent</span></h3><p class="muted small">Evaluates room brightness and occupancy to propose appropriate lighting actions.</p></div>
+      <div class="card"><h3><span class="chip" style="--c:#3b82f6">Climate Agent</span></h3><p class="muted small">Controls fan and air conditioner operations based on temperature thresholds.</p></div>
+      <div class="card"><h3><span class="chip" style="--c:#fb7185">Security Agent</span></h3><p class="muted small">Monitors door, window, and motion sensors to generate security alerts. Priority: 100.</p></div>
+      <div class="card"><h3><span class="chip" style="--c:#34d399">Energy Agent</span></h3><p class="muted small">Identifies unnecessary device usage and recommends energy-saving actions.</p></div>
+      <div class="card"><h3><span class="chip" style="--c:#8b5cf6">Coordinator Agent</span></h3><p class="muted small">Resolves conflicts between agent proposals, updates the system state, and maintains a central activity log.</p></div>
+      <div class="card" style="display:grid;place-items:center"><a class="btn primary" href="{{ url_for('dashboard') }}">Open Dashboard <span data-icon="arrow" data-size="16"></span></a></div>
+    </div>
+  </section>
+
+  <p class="footer" style="margin-top:60px;border:0">This is a prototype simulation only. It does not control physical devices or provide real-world security services.</p>
+</div>
+<div id="toasts"></div>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+
+{% extends "base.html" %}
+{% block title %}Scenario Lab{% endblock %}
+{% block heading %}Testing / Scenario Lab{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Predefined Test Scenarios</h1>
+<p><b>Run</b> executes a scenario in a separate, isolated simulation without affecting the live system. <b>Load in live system</b> loads the scenario into the actual simulation. You can then view its reasoning trace in the AI Reasoning Center.</p></div>
+  <div class="row-gap"><div id="score"></div><button class="btn primary" id="run-all"><span data-icon="play" data-size="16"></span> Run All Scenarios</button></div></div>
+<div class="grid auto-lg" id="list"></div>
+{% endblock %}
+{% block scripts %}{% raw %}
+<script>
+let SC = [], RES = {};
+function expectChips(e) {
+  const out = [];
+  Object.entries(e.device_states || {}).forEach(([d, s]) => out.push(badge(d + ' = ' + s, 'blue')));
+  (e.fired_rules || []).forEach(r => out.push(badge(r + ' fires', 'green')));
+  (e.not_fired_rules || []).forEach(r => out.push(badge(r + ' not fired', 'gray')));
+  (e.alerts || []).forEach(r => out.push(badge('alert ' + r, 'red')));
+  if (e.no_alerts) out.push(badge('no alerts', 'green'));
+  (e.recommendations || []).forEach(r => out.push(badge('recommend ' + r, 'cyan')));
+  (e.suppressed || []).forEach(r => out.push(badge(r + ' suppressed', 'amber')));
+  return out.join('');
+}
+function card(s) {
+  const r = RES[s.id];
+  return `<div class="card" style="${r ? (r.passed ? 'border-color:rgba(52,211,153,.55)' : 'border-color:rgba(251,113,133,.6)') : ''}">
+    <div class="h-row"><h3 style="margin:0">${esc(s.id)}: ${esc(s.name)}</h3>${r ? badge(r.passed ? 'PASS' : 'FAIL', r.passed ? 'green' : 'red') : badge('not run', 'gray')}</div>
+    <p class="muted small" style="margin:8px 0">${esc(s.description)}</p>
+    <div class="small muted">Expected:</div><div style="margin:4px 0 10px">${expectChips(s.expect)}</div>
+    <div class="row-gap"><button class="btn sm" data-run="${s.id}">${icon('play', 14)} Run</button>
+      <button class="btn sm" data-load="${s.id}">${icon('branch', 14)} Load in live system</button></div>
+    ${r ? `<details style="margin-top:12px"><summary>Expected vs Actual (${r.checks.filter(c => c.ok).length}/${r.checks.length} checks)</summary><div class="inner">
+      <div class="table-wrap"><table><thead><tr><th>Check</th><th>Expected</th><th>Actual</th><th></th></tr></thead><tbody>
+      ${r.checks.map(c => `<tr><td>${esc(c.check)}</td><td>${esc(c.expected)}</td><td>${esc(c.actual)}</td><td>${c.ok ? '<span class="txt-green">✔</span>' : '<span class="txt-red">✘</span>'}</td></tr>`).join('')}</tbody></table></div>
+      <div class="list mt">${r.explanations.map(x => `<div class="item small">${esc(x)}</div>`).join('')}</div></div></details>` : ''}
+  </div>`;
+}
+function score() {
+  const done = Object.values(RES);
+  if (!done.length) { $('#score').innerHTML = ''; return; }
+  const p = done.filter(r => r.passed).length;
+  $('#score').innerHTML = `<span class="pill ${p === done.length ? 'green' : 'red'}">${p} / ${done.length} passed</span>`;
+}
+function draw() { $('#list').innerHTML = SC.map(card).join(''); score(); }
+
+async function load() { SC = await api('/api/scenarios'); draw(); }
+
+document.addEventListener('click', async e => {
+  const run = e.target.closest('[data-run]'), ld = e.target.closest('[data-load]');
+  if (run) {
+    try { const r = await api(`/api/scenarios/${run.dataset.run}/run`, 'POST', {}); RES[r.id] = r; draw();
+      toast(`${r.id}: ${r.passed ? 'PASS' : 'FAIL'}`, r.passed ? 'success' : 'error'); } catch (err) { }
+  }
+  if (ld) {
+    if (!confirm('This will reset the live simulation and load the selected scenario. Do you want to continue?')) return;
+    try { const r = await api(`/api/scenarios/${ld.dataset.load}/run`, 'POST', { load: true }); RES[r.id] = r; draw();
+      toast(`${r.id} has been loaded into the live system. View its reasoning trace in the AI Reasoning Center.`, 'success');
+      setTimeout(() => { location.href = '/reasoning'; }, 1200); refreshChrome(); } catch (err) { }
+  }
+});
+$('#run-all').onclick = async () => {
+  const b = $('#run-all'); b.disabled = true; b.classList.add('loading');
+  try { const d = await api('/api/scenarios/run_all', 'POST', {}); d.results.forEach(r => { RES[r.id] = r; }); draw();
+    toast(`${d.passed}/${d.total} scenarios passed.`, d.failed ? 'error' : 'success'); } catch (e) { }
+  b.disabled = false; b.classList.remove('loading');
+};
+window.pageRefresh = load;
+load();
+</script>
+{% endraw %}{% endblock %}

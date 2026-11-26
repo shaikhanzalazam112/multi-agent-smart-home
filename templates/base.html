@@ -1,0 +1,48 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dashboard{% endblock %} | Multi-Agent Smart Home Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('index') }}" style="text-decoration:none;color:inherit">
+      <div class="brand-logo" data-icon="home" data-size="22"></div>
+      <div><h1>Multi-Agent Smart Home Automation</h1><small>KRR Project &bull; Forward Chaining</small></div>
+    </a>
+    <nav class="nav">
+      {% set nav = [
+        ('dashboard','Dashboard','grid'), ('rooms','Smart Rooms','home'), ('devices','Device Control','sliders'),
+        ('agents','Agent Control Center','cpu'), ('automation','Automation Rules','list'),
+        ('reasoning','AI Reasoning Center','branch'), ('security','Security Center','shield'),
+        ('analytics','Energy Analytics','zap'), ('testing','Scenario Lab','flask'), ('settings','Settings','settings')] %}
+      {% for key, label, ic in nav %}
+        <a href="{{ url_for(key) }}" class="{{ 'active' if active == key else '' }}"><span data-icon="{{ ic }}"></span>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="side-foot">Prototype simulation only. No physical devices or real-world security services are connected.</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn sm" id="menu-btn" aria-label="Toggle navigation menu"><span data-icon="menu"></span></button>
+      <h2>{% block heading %}Dashboard{% endblock %}</h2>
+      <span class="pill gray" id="power-pill">-- W</span>
+      <span class="pill gray" id="sec-pill">--</span>
+      <button class="btn primary" id="global-run"><span data-icon="play" data-size="16"></span> Run Automation</button>
+    </header>
+    <main class="content">{% block content %}{% endblock %}</main>
+    <footer class="footer">Multi-Agent Smart Home Automation &bull; KRR Semester Project &bull; REPRESENT &rarr; REASON &rarr; DECIDE &rarr; EXPLAIN</footer>
+  </div>
+</div>
+<div id="toasts"></div>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

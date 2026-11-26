@@ -1,0 +1,92 @@
+
+{% extends "base.html" %}
+{% block title %}Automation Rules{% endblock %}
+{% block heading %}Automation Rules &amp; Knowledge Base{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Rule Base &amp; Knowledge Base</h1>
+<p>All IF-THEN rules are loaded from <code>data/rules.json</code>. Disable a rule and run automation again to make the engine skip that rule. The coordinator's core rules are locked.</p></div></div>
+<div class="tabs">
+  <button class="tab on" data-tab="rules">Rules</button>
+  <button class="tab" data-tab="facts">Facts</button>
+  <button class="tab" data-tab="relations">Relationships</button>
+</div>
+<div class="row-gap mb" id="filters"></div>
+<div id="view"></div>
+{% endblock %}
+{% block scripts %}{% raw %}
+<script>
+let RULES = [], KB = null, tab = 'rules';
+const F = { q: '', agent: 'all', kind: 'all', rel: 'all' };
+
+function filters() {
+  const f = $('#filters');
+  const search = `<input type="text" id="q" placeholder="Search..." value="${esc(F.q)}" style="min-width:220px">`;
+  if (tab === 'rules') {
+    f.innerHTML = search + `<select id="fa"><option value="all">All agents</option>${['lighting', 'climate', 'security', 'energy', 'coordinator'].map(a => `<option value="${a}" ${F.agent === a ? 'selected' : ''}>${a}</option>`).join('')}</select>
+      <select id="fk"><option value="all">All types</option>${['inference', 'action', 'conflict'].map(k => `<option value="${k}" ${F.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`;
+  } else if (tab === 'relations') {
+    const rels = [...new Set(KB.relations.map(r => r.relation))];
+    f.innerHTML = search + `<select id="fr"><option value="all">All relations</option>${rels.map(r => `<option value="${r}" ${F.rel === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  } else f.innerHTML = search;
+  $('#q').oninput = e => { F.q = e.target.value; view(); };
+  if ($('#fa')) $('#fa').onchange = e => { F.agent = e.target.value; view(); };
+  if ($('#fk')) $('#fk').onchange = e => { F.kind = e.target.value; view(); };
+  if ($('#fr')) $('#fr').onchange = e => { F.rel = e.target.value; view(); };
+}
+
+function view() {
+  const q = F.q.toLowerCase();
+  if (tab === 'rules') {
+    const rows = RULES.filter(r => (F.agent === 'all' || r.agent === F.agent) && (F.kind === 'all' || r.kind === F.kind) &&
+      (!q || (r.id + r.if_text + r.then_text + r.agent).toLowerCase().includes(q)));
+    $('#view').innerHTML = `<div class="table-wrap"><table><thead><tr><th>Rule ID</th><th>Agent</th><th>Type</th><th>Priority</th><th>IF condition</th><th>THEN action</th><th>Last run</th><th>Enabled</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="${r.enabled ? '' : 'off'}"><td><b>${esc(r.id)}</b></td><td>${agentChip(r.agent)}</td>
+        <td>${badge(r.kind, r.kind === 'inference' ? 'violet' : r.kind === 'conflict' ? 'amber' : 'blue')}</td><td>${r.priority}</td>
+        <td><code>${esc(r.if_text)}</code></td><td><code>${esc(r.then_text)}</code></td>
+        <td>${r.fired_last_run ? badge('FIRED', 'green') : badge('-', 'gray')}</td>
+        <td>${r.locked ? `<span class="muted" title="Core rule, locked">${icon('lock', 16)}</span>` :
+          `<label class="switch"><input type="checkbox" data-rule="${r.id}" ${r.enabled ? 'checked' : ''}><span></span></label>`}</td></tr>`).join('')}
+      </tbody></table></div><p class="muted small mt">${rows.length} rule(s) displayed.</p>`;
+  } else if (tab === 'facts') {
+    const facts = KB.facts.filter(f => !q || (f.predicate + f.subject + f.value).toLowerCase().includes(q));
+    const derived = KB.derived_facts.filter(f => !q || (f.predicate + f.subject + f.value).toLowerCase().includes(q));
+    $('#view').innerHTML = `<div class="grid g2">
+      <div class="card"><h3><span data-icon="db"></span> Current facts (${facts.length})</h3><div class="table-wrap"><table><thead><tr><th>Predicate</th><th>Subject</th><th>Value</th></tr></thead><tbody>
+        ${facts.map(f => `<tr><td>${esc(f.predicate)}</td><td>${esc(f.subject)}</td><td><b>${esc(fmtVal(f.value))}</b></td></tr>`).join('')}</tbody></table></div></div>
+      <div class="card"><h3><span data-icon="branch"></span> Derived by inference, last run (${derived.length})</h3>
+        ${derived.length ? `<div class="table-wrap"><table><thead><tr><th>Predicate</th><th>Subject</th><th>Value</th></tr></thead><tbody>
+        ${derived.map(f => `<tr class="derived-row"><td>${esc(f.predicate)}</td><td>${esc(f.subject)}</td><td><b>${esc(fmtVal(f.value))}</b></td></tr>`).join('')}</tbody></table></div>` :
+          '<div class="empty">Run automation to view derived facts here.</div>'}</div></div>`;
+  } else {
+    const rels = KB.relations.filter(r => (F.rel === 'all' || r.relation === F.rel) && (!q || (r.subject + r.relation + r.object).toLowerCase().includes(q)));
+    $('#view').innerHTML = `<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Relation</th><th>Object</th></tr></thead><tbody>
+      ${rels.map(r => `<tr><td>${esc(r.subject)}</td><td>${badge(r.relation, 'cyan')}</td><td>${esc(r.object)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small mt">${rels.length} relationship(s).</p>`;
+  }
+  $$('[data-icon]', $('#view')).forEach(el => { el.innerHTML = icon(el.dataset.icon, 18); });
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  tab = t.dataset.tab; F.q = '';
+  $$('.tab').forEach(x => x.classList.toggle('on', x === t));
+  filters(); view();
+});
+document.addEventListener('change', async e => {
+  const t = e.target; if (!t.dataset || !t.dataset.rule) return;
+  try {
+    await api(`/api/rules/${t.dataset.rule}/toggle`, 'POST', { enabled: t.checked });
+    toast(`${t.dataset.rule} ${t.checked ? 'enabled' : 'disabled'}. Run automation to apply the change.`, 'success');
+    await load();
+  } catch (err) { t.checked = !t.checked; }
+});
+
+async function load() {
+  const [r, k] = await Promise.all([api('/api/rules'), api('/api/knowledge')]);
+  RULES = r; KB = k;
+  filters(); view();
+}
+window.pageRefresh = load;
+load();
+</script>
+{% endraw %}{% endblock %}
